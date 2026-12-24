@@ -31,24 +31,36 @@ const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const newId = () => `${Date.now().toString(36).padStart(9, '0')}-${crypto.randomUUID().slice(0, 8)}`;
 
 async function notify(env, lead) {
-  if (!env.RESEND_API_KEY) return;
+  const church = lead.source.startsWith('church-jib');
   const text = [
-    `New Snapshot lead (${lead.source})`,
+    church ? 'New church jib request' : `New Snapshot lead (${lead.source})`,
     '',
     `Name:     ${lead.name}`,
     `Email:    ${lead.email}`,
-    `Business: ${lead.company || '—'}`,
+    `${church ? 'Church:  ' : 'Business:'} ${lead.company || '—'}`,
     '',
-    'The one workflow eating their week:',
+    ...(church ? [] : ['The one workflow eating their week:']),
     lead.workflow,
     '',
     `Page: ${lead.page}   UTM: ${JSON.stringify(lead.utm || {})}`,
     `Received: ${lead.receivedAt}`,
   ].join('\n');
+  const subject = `${church ? 'Church jib request' : 'Snapshot lead'} — ${lead.name}${lead.company ? ' (' + lead.company + ')' : ''}`.replace(/[\r\n\u2028\u2029]+/g, ' ').slice(0, 200);
+  // Cloudflare Email Service binding (2026-12-23). The lead is already saved,
+  // so a mail problem is logged (npx wrangler tail) and never loses a request.
+  if (env.EMAIL) {
+    try {
+      await env.EMAIL.send({ to: env.NOTIFY_TO, from: env.NOTIFY_FROM, replyTo: lead.email, subject, text });
+    } catch (e) {
+      console.error('lead email failed:', lead.id, (e && e.code) || '', (e && e.message) || e);
+    }
+    return;
+  }
+  if (!env.RESEND_API_KEY) { console.error('lead email skipped: no email service set', lead.id); return; }
   await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.NOTIFY_FROM, to: [env.NOTIFY_TO], reply_to: lead.email, subject: `Snapshot lead — ${lead.name}${lead.company ? ' (' + lead.company + ')' : ''}`, text }),
+    body: JSON.stringify({ from: env.NOTIFY_FROM, to: [env.NOTIFY_TO], reply_to: lead.email, subject, text }),
   }).catch(() => {});
 }
 

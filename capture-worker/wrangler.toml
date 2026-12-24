@@ -13,6 +13,11 @@ ALLOWED_ORIGINS = "https://groovelogicgroup.com,https://www.groovelogicgroup.com
 NOTIFY_TO = "info@groovelogicgroup.com"
 NOTIFY_FROM = "leads@groovelogicgroup.com"
 
+# Cloudflare Email Service (2026-12-23): emails each request. Locked to one address.
+[[send_email]]
+name = "EMAIL"
+destination_address = "info@groovelogicgroup.com"
+
 # Secrets (set with `npx wrangler secret put NAME`, never in this file):
 #   PULL_TOKEN   — shared token GRIPP OS presents to read/ack leads
-#   RESEND_API_KEY — optional; if unset, no email is sent (leads still stored)
+#   RESEND_API_KEY — not needed; only used if the EMAIL binding above is removed
